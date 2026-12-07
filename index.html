@@ -1,0 +1,95 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#4e342e"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><title>Café POS</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font:16px system-ui,sans-serif;background:#f5f1ec;color:#1b1b1b}
+header{background:#4e342e;color:#fff;padding:14px 16px;font-weight:700;font-size:19px;position:sticky;top:0;z-index:5}
+main{padding:10px 10px 140px}
+section{display:none}section.on{display:block}
+button,input{font:inherit;min-height:48px;border-radius:10px;border:2px solid #8d6e63;background:#fff;color:#1b1b1b;padding:0 12px}
+button{font-weight:600}
+input{width:100%;margin:6px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
+.chip{white-space:nowrap}.chip.on,.sel{background:#4e342e;color:#fff;border-color:#4e342e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prod{min-height:92px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:center}
+.prod:disabled{background:#ddd;color:#777;border-color:#bbb}
+.prod span{font-size:18px;color:#2e7d32}.prod:disabled span{color:#777}
+small{font-size:14px}.ok{color:#555}.low{color:#e65100;font-weight:700}.out{color:#c62828;font-weight:700}
+.card{background:#fff;border:1px solid #d7ccc8;border-radius:10px;padding:12px;margin-bottom:8px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.card .row button{padding:0 4px}
+.big{width:100%;background:#2e7d32;color:#fff;border-color:#2e7d32;font-size:18px;margin-top:8px}
+.red{background:#c62828;color:#fff;border-color:#c62828}
+#cart{position:fixed;left:0;right:0;bottom:60px;background:#fff;border-top:2px solid #4e342e;z-index:6;max-height:75vh;overflow:auto}
+#cart .bar{width:100%;border:0;border-radius:0;background:#6d4c41;color:#fff;font-size:17px}
+.sheet{padding:10px}.line{display:flex;gap:6px;align-items:center;margin-bottom:6px}.line>div{flex:1}.line button{min-width:48px;padding:0}
+nav{position:fixed;left:0;right:0;bottom:0;height:60px;display:flex;background:#4e342e;z-index:7}
+nav button{flex:1;border:0;border-radius:0;background:none;color:#d7ccc8;font-size:12px;line-height:1.2}
+nav button.on{color:#fff;background:#6d4c41}nav b{display:block;font-size:20px}
+dialog{margin:auto;border:2px solid #4e342e;border-radius:12px;padding:16px;width:92%}
+#toast{position:fixed;top:60px;left:10%;right:10%;background:#222;color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:9;display:none}
+h3{margin:12px 0 6px}.kpi{font-size:30px;font-weight:800;color:#2e7d32}
+</style></head><body>
+<header>☕ Café POS</header>
+<main><section id="v0" class="on"></section><section id="v1"></section><section id="v2"></section><section id="v3"></section></main>
+<div id="cart"></div><div id="toast"></div>
+<nav><button onclick="tab(0)"><b>🛒</b>Caja</button><button onclick="tab(1)"><b>🔔</b><span id="nb">Activos</span></button><button onclick="tab(2)"><b>📦</b>Inventario</button><button onclick="tab(3)"><b>📊</b>Reporte</button></nav>
+<dialog id="dg"><h3>Nuevo producto</h3><input id="fn" placeholder="Nombre"><input id="fc" list="cl" placeholder="Categoría"><datalist id="cl"></datalist><input id="fp" type="number" inputmode="numeric" placeholder="Precio"><input id="fs" type="number" inputmode="numeric" placeholder="Stock inicial"><div class="row"><button onclick="dg.close()">Cancelar</button><button class="big" style="margin:0" onclick="newP()">Guardar</button></div></dialog>
+<script>
+const K='cafepos1',$=i=>document.getElementById(i),dg=$('dg');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $$=n=>'$'+Math.round(n).toLocaleString('es-CO');
+const hr=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S)S={n:1,id:9,o:[],m:[],cart:[],on:'',pd:0,p:[[1,'Tinto',2000,'Cafés',40],[2,'Americano',3500,'Cafés',30],[3,'Capuchino',5500,'Cafés',25],[4,'Latte',6000,'Cafés',25],[5,'Café frío',6500,'Bebidas Frías',20],[6,'Limonada',5000,'Bebidas Frías',18],[7,'Croissant',4500,'Panadería',12],[8,'Sándwich',8000,'Panadería',4]].map(a=>({id:a[0],n:a[1],p:a[2],c:a[3],s:a[4]}))};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){alert('No se pudo guardar: almacenamiento lleno')}};
+let T=0,F='Todos',CS=[],O=false,M='Efectivo',Q='';
+const P=id=>S.p.find(p=>p.id==id),tot=()=>S.cart.reduce((a,l)=>a+P(l.id).p*l.q,0);
+const stc=s=>s<1?'out':s<=5?'low':'ok';
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',1800)}
+function tab(n){T=n;document.querySelectorAll('section').forEach((s,i)=>s.classList.toggle('on',i==n));document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i==n));$('cart').style.display=n?'none':'block';[r0,r1,r2,r3][n]();scrollTo(0,0)}
+function badge(){const a=S.o.filter(o=>!o.d).length;$('nb').textContent=a?'Activos ('+a+')':'Activos'}
+/* CAJA */
+function r0(){CS=['Todos',...new Set(S.p.map(p=>p.c))];
+$('v0').innerHTML='<div class="chips">'+CS.map((c,i)=>`<button class="chip${c==F?' on':''}" onclick="F=CS[${i}];r0()">${esc(c)}</button>`).join('')+'</div><div class="grid">'+S.p.filter(p=>F=='Todos'||p.c==F).map(p=>`<button class="prod" ${p.s<1?'disabled':''} onclick="add(${p.id})"><b>${esc(p.n)}</b><span>${$$(p.p)}</span><small class="${stc(p.s)}">${p.s<1?'Agotado':'Stock: '+p.s}</small></button>`).join('')+'</div>';rCart()}
+function add(id){const p=P(id),l=S.cart.find(l=>l.id==id);if(l){if(l.q>=p.s)return toast('Sin más stock');l.q++}else S.cart.push({id,q:1,t:''});save();rCart()}
+function chg(id,d){const l=S.cart.find(l=>l.id==id),q=l.q+d;if(q>P(id).s)return toast('Sin más stock');if(q<1)S.cart=S.cart.filter(x=>x!=l);else l.q=q;save();rCart()}
+function nt(id){const l=S.cart.find(l=>l.id==id),v=prompt('Nota (ej: sin azúcar, leche deslactosada)',l.t);if(v!==null){l.t=v.trim();save();rCart()}}
+function rCart(){const q=S.cart.reduce((a,l)=>a+l.q,0),t=tot();let h=`<button class="bar" onclick="O=!O;rCart()">🧾 Pedido (${q}) · ${$$(t)} ${O?'▼':'▲'}</button>`;
+if(O){h+='<div class="sheet">';if(!S.cart.length)h+='<p>Toca un producto para agregarlo.</p>';else{
+h+=S.cart.map(l=>{const p=P(l.id);return `<div class="line"><div><b>${esc(p.n)}</b> · ${$$(p.p*l.q)}<br><small>${l.t?'📝 '+esc(l.t):''}</small></div><button onclick="chg(${l.id},-1)">−</button><b>${l.q}</b><button onclick="chg(${l.id},1)">+</button><button onclick="nt(${l.id})">📝</button></div>`}).join('');
+h+=`<input placeholder="Nota del pedido (para llevar...)" value="${esc(S.on)}" oninput="S.on=this.value;save()"><div class="row">`+['Efectivo','Transferencia','Tarjeta'].map(m=>`<button class="${m==M?'sel':''}" onclick="M='${m}';rCart()">${m=='Transferencia'?'Transf./Nequi':m}</button>`).join('')+'</div>';
+if(M=='Efectivo')h+=`<input type="number" inputmode="numeric" placeholder="Paga con..." value="${S.pd||''}" oninput="S.pd=+this.value;upd()"><b id="chg"></b>`;
+h+=`<button class="big" onclick="pay()">Cobrar ${$$(t)} y Enviar a Barra</button><button class="big red" onclick="if(confirm('¿Vaciar pedido?')){S.cart=[];save();rCart()}">Vaciar</button>`}
+h+='</div>'}
+$('cart').innerHTML=h;upd()}
+function upd(){const e=$('chg');if(!e)return;const c=(S.pd||0)-tot();e.textContent=c>=0?'Cambio: '+$$(c):'Falta: '+$$(-c);e.style.color=c>=0?'#2e7d32':'#c62828'}
+function pay(){const t=tot();if(!S.cart.length)return;if(M=='Efectivo'&&(S.pd||0)<t)return toast('El pago es menor al total');
+for(const l of S.cart)if(l.q>P(l.id).s)return toast('Stock insuficiente');
+const it=S.cart.map(l=>{const p=P(l.id);p.s-=l.q;return{n:p.n,p:p.p,q:l.q,t:l.t}});
+S.o.push({k:S.n++,t:Date.now(),it,on:S.on,tot:t,m:M,pd:M=='Efectivo'?S.pd:t,d:0});S.cart=[];S.on='';S.pd=0;O=false;save();r0();badge();toast('Pedido enviado a barra ✔')}
+/* ACTIVOS */
+function r1(){const a=S.o.filter(o=>!o.d);$('v1').innerHTML=a.length?a.map(o=>`<div class="card"><b>#${o.k}</b> · ${hr(o.t)}<br>${o.it.map(i=>`${i.q}× ${esc(i.n)}${i.t?' <i>('+esc(i.t)+')</i>':''}`).join('<br>')}${o.on?'<br>📝 <b>'+esc(o.on)+'</b>':''}<button class="big" onclick="dlv(${o.k})">Marcar como Entregado</button></div>`).join(''):'<p style="padding:20px;text-align:center">No hay pedidos pendientes 🎉</p>'}
+function dlv(k){S.o.find(o=>o.k==k).d=1;save();r1();badge()}
+/* INVENTARIO */
+function r2(){$('v2').innerHTML='<button class="big" style="margin:0 0 6px" onclick="openNew()">+ Nuevo producto</button><input type="search" placeholder="🔍 Buscar producto" value="'+esc(Q)+'" oninput="Q=this.value;rInv()"><div id="il"></div>';rInv()}
+function rInv(){$('il').innerHTML=S.p.filter(p=>p.n.toLowerCase().includes(Q.toLowerCase())).map(p=>`<div class="card" style="border-left:6px solid ${p.s<1?'#c62828':p.s<=5?'#e65100':'#2e7d32'}"><div class="row"><div><b>${esc(p.n)}</b><br><small>${esc(p.c)} · ${$$(p.p)}</small></div><div style="text-align:right" class="${stc(p.s)}"><b style="font-size:22px">${p.s}</b><br><small>${p.s<1?'AGOTADO':p.s<=5?'Stock bajo':'unidades'}</small></div></div><div class="row" style="margin-top:6px"><button onclick="ed(${p.id})">✏️ Precio</button><button onclick="en(${p.id})">➕ Entrada</button><button onclick="mm(${p.id})">➖ Merma</button></div></div>`).join('')}
+function num(m,d){const v=prompt(m,d||'');if(v===null||v.trim()===''||isNaN(v)||+v<0)return null;return +v}
+function ed(id){const v=num('Nuevo precio',P(id).p);if(v!==null){P(id).p=v;save();rInv()}}
+function en(id){const v=num('Unidades que llegaron del proveedor');if(v){P(id).s+=v;save();rInv()}}
+function mm(id){const p=P(id),v=num('Unidades perdidas / merma');if(v){if(v>p.s)return toast('Mayor al stock');p.s-=v;S.m.push({n:p.n,q:v,t:Date.now()});save();rInv()}}
+function openNew(){$('cl').innerHTML=[...new Set(S.p.map(p=>p.c))].map(c=>`<option value="${esc(c)}">`).join('');dg.showModal()}
+function newP(){const n=$('fn').value.trim(),c=$('fc').value.trim()||'Otros',p=+$('fp').value,s=+$('fs').value||0;if(!n||!(p>=0)||$('fp').value==='')return toast('Completa nombre y precio');S.p.push({id:S.id++,n,c,p,s});save();['fn','fc','fp','fs'].forEach(i=>$(i).value='');dg.close();rInv()}
+/* REPORTE */
+function sum(){const by={},top={};let t=0;S.o.forEach(o=>{t+=o.tot;by[o.m]=(by[o.m]||0)+o.tot;o.it.forEach(i=>top[i.n]=(top[i.n]||0)+i.q)});return{t,by,top:Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,8)}}
+function r3(){const r=sum(),mer=S.m.reduce((a,m)=>a+m.q,0);
+$('v3').innerHTML=`<div class="card"><small>Total vendido</small><div class="kpi">${$$(r.t)}</div>${S.o.length} pedidos · Mermas: ${mer} und.</div><div class="card"><b>Por método de pago</b>`+['Efectivo','Transferencia','Tarjeta'].map(m=>`<div class="row"><span>${m}</span><b style="text-align:right">${$$(r.by[m]||0)}</b></div>`).join('')+`</div><div class="card"><b>Más vendidos</b>${r.top.map((x,i)=>`<div class="row"><span>${i+1}. ${esc(x[0])}</span><b style="text-align:right">${x[1]}</b></div>`).join('')||'<br>Sin ventas aún'}</div><button class="big" onclick="wa()" style="background:#25d366;border-color:#25d366">Enviar resumen por WhatsApp</button><div class="row" style="margin-top:8px"><button onclick="csv()">⬇ CSV</button><button onclick="bak()">⬇ Backup JSON</button></div><button class="big red" onclick="cierre()">Cerrar Caja / Reiniciar Día</button>`}
+function dl(n,x,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:t}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const day=()=>new Date().toISOString().slice(0,10);
+function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"';let x='Orden,Hora,Producto,Cantidad,Precio,Nota,Metodo,Total pedido\n';S.o.forEach(o=>o.it.forEach(i=>x+=[o.k,hr(o.t),q(i.n),i.q,i.p,q(i.t+(o.on?' | '+o.on:'')),o.m,o.tot].join(',')+'\n'));dl('ventas-'+day()+'.csv','\ufeff'+x,'text/csv')}
+function bak(){dl('backup-cafepos-'+day()+'.json',JSON.stringify(S),'application/json')}
+function wa(){const r=sum();let x=`*Cierre ${day()}*\nTotal: ${$$(r.t)}\nPedidos: ${S.o.length}\n`+Object.entries(r.by).map(([k,v])=>`${k}: ${$$(v)}`).join('\n')+'\n\nTop:\n'+r.top.map(a=>`${a[1]}× ${a[0]}`).join('\n');open('https://wa.me/?text='+encodeURIComponent(x))}
+function cierre(){if(!confirm('¿Cerrar caja? Se borrarán las ventas del día (el inventario se conserva). Exporta tu backup antes.'))return;if(!confirm('Última confirmación: ¿reiniciar el día?'))return;S.o=S.o.filter(o=>!o.d);if(!S.o.length)S.n=1;S.m=[];save();r3();badge();toast('Día reiniciado')}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+badge();tab(0);
+</script></body></html>
