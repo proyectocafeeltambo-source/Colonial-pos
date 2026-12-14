@@ -100,15 +100,15 @@ async function gatt(){const s=await PD.gatt.connect();PC=null;for(const v of awa
 async function conn(){if(!navigator.bluetooth)return pst('Este navegador no soporta Bluetooth web. Usa Chrome o RawBT.');
 try{PD=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SV});PD.addEventListener('gattserverdisconnected',()=>{PC=null;pst()});await gatt();localStorage.setItem('cpm','ble');pst();toast('Impresora conectada ✔')}catch(e){pst('No se pudo conectar: '+e.message)}}
 const ac=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?');
-function ticket(o){const E=[],a=s=>{for(const c of s)E.push(c.charCodeAt(0))},b=(...x)=>E.push(...x),L='-'.repeat(32)+'\n';
+function ticket(o){const E=[],a=s=>{for(const c of s)E.push(c.charCodeAt(0))},b=(...x)=>E.push(...x),L='-'.repeat(32)+'\n',ln=(l,r)=>{l=ac(l);r=ac(r);const w=31-r.length;return l.slice(0,w).padEnd(w)+' '+r+'\n'};
 b(0x1b,0x40,0x1b,0x61,1,0x1d,0x21,0x11);a('COMANDA\n#'+o.k+'\n');b(0x1d,0x21,0);a(hr(o.t)+'\n'+L);b(0x1b,0x61,0);
-o.it.forEach(i=>{b(0x1b,0x45,1,0x1d,0x21,1);a(i.q+'x '+ac(i.n)+'\n');b(0x1d,0x21,0,0x1b,0x45,0);if(i.t)a('   >> '+ac(i.t)+'\n')});
-a(L);if(o.on)a('NOTA: '+ac(o.on)+'\n'+L);a(ac(o.m)+'\n');b(0x1b,0x64,4,0x1d,0x56,0x42,0);return new Uint8Array(E)}
+o.it.forEach(i=>{b(0x1b,0x45,1,0x1d,0x21,1);a(ln(i.q+'x '+i.n,$$(i.p*i.q)));b(0x1d,0x21,0,0x1b,0x45,0);if(i.t)a('   >> '+ac(i.t)+'\n')});
+a(L);if(o.on)a('NOTA: '+ac(o.on)+'\n'+L);b(0x1b,0x45,1,0x1d,0x21,1);a(ln('TOTAL',$$(o.tot)));b(0x1d,0x21,0,0x1b,0x45,0);a(ac(o.m)+'\n');b(0x1b,0x64,4,0x1d,0x56,0x42,0);return new Uint8Array(E)}
 async function send(d){if(PM()=='rawbt'){let s='';d.forEach(x=>s+=String.fromCharCode(x));location.href='rawbt:base64,'+btoa(s);return}
 if(!PD)return toast('Conecta la impresora con el botón 🖨');if(!PC)await gatt();
 for(let i=0;i<d.length;i+=100){const c=d.slice(i,i+100);PC.properties.writeWithoutResponse?await PC.writeValueWithoutResponse(c):await PC.writeValue(c);await new Promise(r=>setTimeout(r,25))}}
 async function prt(o){try{await send(ticket(o))}catch(e){toast('Error de impresión: '+e.message)}}
-function testP(){prt({k:0,t:Date.now(),it:[{n:'Café de prueba',q:1,t:'sin azúcar'}],on:'Prueba',m:'Efectivo'})}
+function testP(){prt({k:0,t:Date.now(),it:[{n:'Café de prueba',p:3500,q:2,t:'sin azúcar'}],tot:7000,on:'Prueba',m:'Efectivo'})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 badge();tab(0);
 </script></body></html>
