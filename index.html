@@ -30,11 +30,11 @@ dialog{margin:auto;border:2px solid #4e342e;border-radius:12px;padding:16px;widt
 #toast{position:fixed;top:60px;left:10%;right:10%;background:#222;color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:9;display:none}
 h3{margin:12px 0 6px}.kpi{font-size:30px;font-weight:800;color:#2e7d32}
 </style></head><body>
-<header>☕ Café POS</header>
+<header style="display:flex;justify-content:space-between;align-items:center">☕ Café POS<button onclick="openP()" style="min-height:40px;padding:0 12px">🖨</button></header>
 <main><section id="v0" class="on"></section><section id="v1"></section><section id="v2"></section><section id="v3"></section></main>
 <div id="cart"></div><div id="toast"></div>
 <nav><button onclick="tab(0)"><b>🛒</b>Caja</button><button onclick="tab(1)"><b>🔔</b><span id="nb">Activos</span></button><button onclick="tab(2)"><b>📦</b>Inventario</button><button onclick="tab(3)"><b>📊</b>Reporte</button></nav>
-<dialog id="dg"><h3>Nuevo producto</h3><input id="fn" placeholder="Nombre"><input id="fc" list="cl" placeholder="Categoría"><datalist id="cl"></datalist><input id="fp" type="number" inputmode="numeric" placeholder="Precio"><input id="fs" type="number" inputmode="numeric" placeholder="Stock inicial"><div class="row"><button onclick="dg.close()">Cancelar</button><button class="big" style="margin:0" onclick="newP()">Guardar</button></div></dialog>
+<dialog id="pr"><h3>Impresora de comandas</h3><p id="ps" style="margin:6px 0"></p><button class="big" onclick="conn()">Conectar Bluetooth (BLE)</button><button class="big" style="background:#6d4c41;border-color:#6d4c41" onclick="setMode('rawbt')">Usar app RawBT (Bluetooth clásico)</button><button class="big" style="background:#1565c0;border-color:#1565c0" onclick="testP()">Imprimir prueba</button><label style="display:flex;gap:10px;align-items:center;margin:12px 0"><input type="checkbox" id="ap" style="width:26px;min-height:26px;margin:0" onchange="localStorage.setItem('cpa',this.checked?1:0)">Imprimir automático al cobrar</label><button style="width:100%" onclick="pr.close()">Cerrar</button></dialog><dialog id="dg"><h3>Nuevo producto</h3><input id="fn" placeholder="Nombre"><input id="fc" list="cl" placeholder="Categoría"><datalist id="cl"></datalist><input id="fp" type="number" inputmode="numeric" placeholder="Precio"><input id="fs" type="number" inputmode="numeric" placeholder="Stock inicial"><div class="row"><button onclick="dg.close()">Cancelar</button><button class="big" style="margin:0" onclick="newP()">Guardar</button></div></dialog>
 <script>
 const K='cafepos1',$=i=>document.getElementById(i),dg=$('dg');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -67,9 +67,9 @@ function upd(){const e=$('chg');if(!e)return;const c=(S.pd||0)-tot();e.textConte
 function pay(){const t=tot();if(!S.cart.length)return;if(M=='Efectivo'&&(S.pd||0)<t)return toast('El pago es menor al total');
 for(const l of S.cart)if(l.q>P(l.id).s)return toast('Stock insuficiente');
 const it=S.cart.map(l=>{const p=P(l.id);p.s-=l.q;return{n:p.n,p:p.p,q:l.q,t:l.t}});
-S.o.push({k:S.n++,t:Date.now(),it,on:S.on,tot:t,m:M,pd:M=='Efectivo'?S.pd:t,d:0});S.cart=[];S.on='';S.pd=0;O=false;save();r0();badge();toast('Pedido enviado a barra ✔')}
+const od={k:S.n++,t:Date.now(),it,on:S.on,tot:t,m:M,pd:M=='Efectivo'?S.pd:t,d:0};S.o.push(od);if(AP())prt(od);S.cart=[];S.on='';S.pd=0;O=false;save();r0();badge();toast('Pedido enviado a barra ✔')}
 /* ACTIVOS */
-function r1(){const a=S.o.filter(o=>!o.d);$('v1').innerHTML=a.length?a.map(o=>`<div class="card"><b>#${o.k}</b> · ${hr(o.t)}<br>${o.it.map(i=>`${i.q}× ${esc(i.n)}${i.t?' <i>('+esc(i.t)+')</i>':''}`).join('<br>')}${o.on?'<br>📝 <b>'+esc(o.on)+'</b>':''}<button class="big" onclick="dlv(${o.k})">Marcar como Entregado</button></div>`).join(''):'<p style="padding:20px;text-align:center">No hay pedidos pendientes 🎉</p>'}
+function r1(){const a=S.o.filter(o=>!o.d);$('v1').innerHTML=a.length?a.map(o=>`<div class="card"><b>#${o.k}</b> · ${hr(o.t)}<br>${o.it.map(i=>`${i.q}× ${esc(i.n)}${i.t?' <i>('+esc(i.t)+')</i>':''}`).join('<br>')}${o.on?'<br>📝 <b>'+esc(o.on)+'</b>':''}<div class="row" style="margin-top:8px"><button onclick="prt(S.o.find(x=>x.k==${o.k}))">🖨 Imprimir</button><button class="big" style="margin:0" onclick="dlv(${o.k})">Entregado ✔</button></div></div>`).join(''):'<p style="padding:20px;text-align:center">No hay pedidos pendientes 🎉</p>'}
 function dlv(k){S.o.find(o=>o.k==k).d=1;save();r1();badge()}
 /* INVENTARIO */
 function r2(){$('v2').innerHTML='<button class="big" style="margin:0 0 6px" onclick="openNew()">+ Nuevo producto</button><input type="search" placeholder="🔍 Buscar producto" value="'+esc(Q)+'" oninput="Q=this.value;rInv()"><div id="il"></div>';rInv()}
@@ -90,6 +90,25 @@ function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"';let x='Orden,Hora
 function bak(){dl('backup-cafepos-'+day()+'.json',JSON.stringify(S),'application/json')}
 function wa(){const r=sum();let x=`*Cierre ${day()}*\nTotal: ${$$(r.t)}\nPedidos: ${S.o.length}\n`+Object.entries(r.by).map(([k,v])=>`${k}: ${$$(v)}`).join('\n')+'\n\nTop:\n'+r.top.map(a=>`${a[1]}× ${a[0]}`).join('\n');open('https://wa.me/?text='+encodeURIComponent(x))}
 function cierre(){if(!confirm('¿Cerrar caja? Se borrarán las ventas del día (el inventario se conserva). Exporta tu backup antes.'))return;if(!confirm('Última confirmación: ¿reiniciar el día?'))return;S.o=S.o.filter(o=>!o.d);if(!S.o.length)S.n=1;S.m=[];save();r3();badge();toast('Día reiniciado')}
+/* IMPRESORA */
+let PD=null,PC=null;const PM=()=>localStorage.getItem('cpm')||'ble',AP=()=>localStorage.getItem('cpa')!='0';
+const SV=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb'];
+function pst(m){$('ps').textContent=m||(PM()=='rawbt'?'Modo: app RawBT':PC?'✅ Conectada: '+(PD.name||'impresora'):'⚪ Sin conectar (modo BLE)')}
+function openP(){$('ap').checked=AP();pst();pr.showModal()}
+function setMode(m){localStorage.setItem('cpm',m);pst();toast('Modo '+m.toUpperCase())}
+async function gatt(){const s=await PD.gatt.connect();PC=null;for(const v of await s.getPrimaryServices())for(const c of await v.getCharacteristics())if(c.properties.write||c.properties.writeWithoutResponse){PC=c;return}throw new Error('Sin canal de escritura BLE (usa RawBT)')}
+async function conn(){if(!navigator.bluetooth)return pst('Este navegador no soporta Bluetooth web. Usa Chrome o RawBT.');
+try{PD=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SV});PD.addEventListener('gattserverdisconnected',()=>{PC=null;pst()});await gatt();localStorage.setItem('cpm','ble');pst();toast('Impresora conectada ✔')}catch(e){pst('No se pudo conectar: '+e.message)}}
+const ac=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?');
+function ticket(o){const E=[],a=s=>{for(const c of s)E.push(c.charCodeAt(0))},b=(...x)=>E.push(...x),L='-'.repeat(32)+'\n';
+b(0x1b,0x40,0x1b,0x61,1,0x1d,0x21,0x11);a('COMANDA\n#'+o.k+'\n');b(0x1d,0x21,0);a(hr(o.t)+'\n'+L);b(0x1b,0x61,0);
+o.it.forEach(i=>{b(0x1b,0x45,1,0x1d,0x21,1);a(i.q+'x '+ac(i.n)+'\n');b(0x1d,0x21,0,0x1b,0x45,0);if(i.t)a('   >> '+ac(i.t)+'\n')});
+a(L);if(o.on)a('NOTA: '+ac(o.on)+'\n'+L);a(ac(o.m)+'\n');b(0x1b,0x64,4,0x1d,0x56,0x42,0);return new Uint8Array(E)}
+async function send(d){if(PM()=='rawbt'){let s='';d.forEach(x=>s+=String.fromCharCode(x));location.href='rawbt:base64,'+btoa(s);return}
+if(!PD)return toast('Conecta la impresora con el botón 🖨');if(!PC)await gatt();
+for(let i=0;i<d.length;i+=100){const c=d.slice(i,i+100);PC.properties.writeWithoutResponse?await PC.writeValueWithoutResponse(c):await PC.writeValue(c);await new Promise(r=>setTimeout(r,25))}}
+async function prt(o){try{await send(ticket(o))}catch(e){toast('Error de impresión: '+e.message)}}
+function testP(){prt({k:0,t:Date.now(),it:[{n:'Café de prueba',q:1,t:'sin azúcar'}],on:'Prueba',m:'Efectivo'})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 badge();tab(0);
 </script></body></html>
